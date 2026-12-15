@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Claude + Gemini Hub</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 1rem;
+    background: #fafafa;
+    color: #111;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #121212; color: #eee; }
+    .msg.bot { background: #262626; }
+    .msg.user { background: #1d3a5f; }
+    textarea { background: #1c1c1c; color: #eee; border-color: #444; }
+  }
+  h1 { font-size: 1.25rem; margin-bottom: .75rem; }
+  #provider { padding: .5rem; margin-bottom: 1rem; border-radius: 8px; }
+  #chat {
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+    margin-bottom: 1rem;
+    min-height: 320px;
+  }
+  .msg {
+    padding: .6rem .9rem;
+    border-radius: 12px;
+    max-width: 82%;
+    white-space: pre-wrap;
+    line-height: 1.4;
+  }
+  .msg.user { background: #d7ebff; align-self: flex-end; }
+  .msg.bot { background: #ececec; align-self: flex-start; }
+  form { display: flex; gap: .5rem; }
+  textarea {
+    flex: 1;
+    padding: .6rem;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    resize: none;
+    font: inherit;
+  }
+  button {
+    padding: .6rem 1.2rem;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+  }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+</style>
+</head>
+<body>
+  <h1>🤖 Claude + Gemini Hub</h1>
+  <select id="provider">
+    <option value="claude">Claude</option>
+    <option value="gemini">Gemini</option>
+  </select>
+  <div id="chat"></div>
+  <form id="form">
+    <textarea id="input" rows="2" placeholder="Xabar yozing..."></textarea>
+    <button type="submit">Yuborish</button>
+  </form>
+
+<script>
+  const chatEl = document.getElementById('chat');
+  const form = document.getElementById('form');
+  const input = document.getElementById('input');
+  const providerSel = document.getElementById('provider');
+  let history = [];
+
+  function addMsg(role, text) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + (role === 'user' ? 'user' : 'bot');
+    div.textContent = text;
+    chatEl.appendChild(div);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const message = input.value.trim();
+    if (!message) return;
+
+    addMsg('user', message);
+    input.value = '';
+    const btn = form.querySelector('button');
+    btn.disabled = true;
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: providerSel.value, message, history }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Xatolik yuz berdi');
+
+      addMsg('bot', `[${data.provider}] ${data.reply}`);
+      history.push({ role: 'user', content: message });
+      history.push({ role: 'assistant', content: data.reply });
+    } catch (err) {
+      addMsg('bot', '⚠️ Xato: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      input.focus();
+    }
+  });
+</script>
+</body>
+</html>
